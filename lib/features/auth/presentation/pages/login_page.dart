@@ -5,6 +5,9 @@ import '../../../../core/widgets/status_dialog.dart';
 import '../widgets/login_header.dart';
 import 'new_password_page.dart';
 import '../../../main_navigation/presentation/pages/main_wrapper_page.dart';
+import '../../data/auth_api.dart';
+import '../../data/auth_models.dart';
+import 'device_pending_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -22,6 +25,8 @@ class _LoginPageState extends State<LoginPage> {
   int _failedAttempts = 0;
   int _remainingSeconds = 0;
   Timer? _countdownTimer;
+  final AuthApi _api = AuthApi();
+  bool _isLoading = false;
 
   bool get _isLocked => _remainingSeconds > 0;
 
@@ -52,10 +57,9 @@ class _LoginPageState extends State<LoginPage> {
     });
   }
 
-  void _handleLogin() {
+  Future<void> _handleLogin() async {
     if (_isLocked) return;
 
-    // Simulasi slicing: Anggap gagal jika NIP/Password kosong atau tidak sesuai dummy
     if (_nipController.text.isEmpty || _passwordController.text.isEmpty) {
       _failedAttempts++;
 
@@ -72,11 +76,31 @@ class _LoginPageState extends State<LoginPage> {
       }
       return;
     }
-
-        Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const MainWrapperPage()),
-    );
+    setState(() => _isLoading = true);
+    try {
+      final session = await _api.login(nip: _nipController.text, password: _passwordController.text);
+      if (!mounted) return;
+      if (session.requiresPasswordChange) {
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => NewPasswordPage(api: _api)));
+      } else if (session.device?.status == 'pending') {
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => DevicePendingPage(api: _api, code: session.device?.code)));
+      } else if (session.device?.status == 'rejected' || session.device?.status == 'revoked') {
+        throw const AuthException('Perangkat tidak diizinkan menggunakan aplikasi.');
+      } else {
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainWrapperPage()));
+      }
+    } on AuthException catch (e) {
+      if (mounted) StatusDialog.show(context, title: 'Login Gagal', message: e.message, isError: true);
+    } catch (_) {
+      if (mounted) {
+        StatusDialog.show(
+          context,
+          title: 'Login Gagal',
+          message: 'Terjadi kesalahan saat menghubungi server.',
+          isError: true,
+        );
+      }
+    } finally { if (mounted) setState(() => _isLoading = false); }
   }
 
   @override
@@ -244,7 +268,7 @@ class _LoginPageState extends State<LoginPage> {
                       width: double.infinity,
                       height: 48,
                       child: ElevatedButton(
-                        onPressed: _isLocked ? null : _handleLogin,
+                        onPressed: _isLocked || _isLoading ? null : _handleLogin,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primaryBlue,
                           disabledBackgroundColor: AppColors.disabledGray,
@@ -256,7 +280,7 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         ),
                         child: Text(
-                          _isLocked ? 'Masuk ($_formattedTime)' : 'Masuk',
+                          _isLoading ? 'Memproses...' : (_isLocked ? 'Masuk ($_formattedTime)' : 'Masuk'),
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,

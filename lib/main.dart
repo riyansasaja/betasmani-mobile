@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'features/auth/presentation/pages/login_page.dart';
+import 'features/auth/presentation/pages/splash_page.dart';
 
 void main() {
   runApp(const EsamaniApp());
@@ -17,7 +17,7 @@ class EsamaniApp extends StatelessWidget {
         fontFamily: 'Plus Jakarta Sans', // Aktifkan setelah font ditambahkan di pubspec.yaml
         useMaterial3: true,
       ),
-      home: const LoginPage(),
+      home: const SplashPage(),
     );
   }
 }

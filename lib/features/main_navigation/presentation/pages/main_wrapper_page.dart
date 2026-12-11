@@ -5,6 +5,7 @@ import '../../../attendance/presentation/widgets/attendance_dialogs.dart';
 import '../../../history/presentation/pages/riwayat_page.dart';
 import '../../../account/presentation/pages/account_page.dart';
 import '../../../help/presentation/pages/bantuan_page.dart';
+import '../../../auth/data/auth_api.dart';
 
 class MainWrapperPage extends StatefulWidget {
   const MainWrapperPage({super.key});
@@ -24,6 +25,7 @@ late final List<Widget> _pages = [
     ),
     AkunPage(
       onBackToHome: () => setState(() => _selectedIndex = 0),
+      api: AuthApi(),
     ),
     BantuanPage(
       onBackToHome: () => setState(() => _selectedIndex = 0),

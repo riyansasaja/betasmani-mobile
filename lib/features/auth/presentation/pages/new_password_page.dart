@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/status_dialog.dart';
+import '../../data/auth_api.dart';
+import '../../data/auth_models.dart';
+import '../../../main_navigation/presentation/pages/main_wrapper_page.dart';
+import 'device_pending_page.dart';
 
 class NewPasswordPage extends StatefulWidget {
-  const NewPasswordPage({super.key});
+  final AuthApi? api;
+  const NewPasswordPage({super.key, this.api});
 
   @override
   State<NewPasswordPage> createState() => _NewPasswordPageState();
@@ -16,6 +21,9 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  late final AuthApi _fallbackApi = AuthApi();
+  AuthApi get _api => widget.api ?? _fallbackApi;
+  bool _isLoading = false;
 
   // Cek syarat password sesuai desain Figma:
   // Minimal 12 karakter. Kombinasi huruf besar, huruf kecil, angka, dan simbol.
@@ -29,7 +37,7 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
     return hasUppercase && hasLowercase && hasDigit && hasSpecialChar;
   }
 
-  void _handleSavePassword() {
+  Future<void> _handleSavePassword() async {
     final password = _passwordController.text;
     final confirmPassword = _confirmPasswordController.text;
 
@@ -44,22 +52,18 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
       return;
     }
 
-    // State Pop-up Sukses (Sesuai desain Figma)
-    StatusDialog.show(
-      context,
-      title: 'Password Berhasil Disimpan',
-      message: 'Password baru Anda telah disimpan.',
-      isError: false,
-    );
-
-    // Kembali ke halaman Login setelah 1.5 detik
-    Future.delayed(const Duration(milliseconds: 1500), () {
-      if (mounted) {
-        Navigator.of(context)
-          ..pop() // Tutup dialog
-          ..pop(); // Kembali ke Login Page
+    setState(() => _isLoading = true);
+    try {
+      final session = await _api.changeInitialPassword(password, confirmPassword);
+      if (!mounted) return;
+      if (session.device?.status == 'pending') {
+        Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => DevicePendingPage(api: _api, code: session.device?.code)), (_) => false);
+      } else {
+        Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const MainWrapperPage()), (_) => false);
       }
-    });
+    } on AuthException catch (e) {
+      if (mounted) StatusDialog.show(context, title: 'Password gagal dibuat', message: e.message, isError: true);
+    } finally { if (mounted) setState(() => _isLoading = false); }
   }
 
   @override
@@ -238,7 +242,7 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
                 width: double.infinity,
                 height: 48,
                 child: ElevatedButton(
-                  onPressed: _handleSavePassword,
+                  onPressed: _isLoading ? null : _handleSavePassword,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryBlue,
                     foregroundColor: AppColors.background,
@@ -247,8 +251,8 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: const Text(
-                    'Simpan Password Baru',
+                  child: Text(
+                    _isLoading ? 'Menyimpan...' : 'Simpan Password Baru',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,

@@ -3,17 +3,19 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../auth/presentation/pages/login_page.dart';
 import '../../../auth/presentation/pages/new_password_page.dart';
 import '../widgets/logout_confirm_dialog.dart';
+import '../../../auth/data/auth_api.dart';
 
 class AkunPage extends StatelessWidget {
   final VoidCallback? onBackToHome;
+  final AuthApi? api;
 
-  const AkunPage({super.key, this.onBackToHome});
+  const AkunPage({super.key, this.onBackToHome, this.api});
 
   void _handleLogout(BuildContext context) {
     LogoutConfirmDialog.show(
       context,
-      onConfirm: () {
-        // Hapus riwayat navigasi dan kembali ke Halaman Login
+      onConfirm: () async {
+        await (api ?? AuthApi()).logout();
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (_) => const LoginPage()),
