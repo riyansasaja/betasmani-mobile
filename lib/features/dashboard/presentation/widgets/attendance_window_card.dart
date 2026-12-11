@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../data/attendance_models.dart';
 
 class AttendanceWindowCard extends StatefulWidget {
-  const AttendanceWindowCard({super.key});
+  final AttendanceSchedule schedule;
+  const AttendanceWindowCard({super.key, required this.schedule});
 
   @override
   State<AttendanceWindowCard> createState() => _AttendanceWindowCardState();
@@ -36,39 +38,8 @@ class _AttendanceWindowCardState extends State<AttendanceWindowCard> {
   /// 12:00 - 12:29 -> Jendela Presensi Istirahat (batas 12:30)
   /// 12:30 - 13:00 -> Jendela Presensi Kembali Istirahat (batas 13:00)
   ({String title, Duration remaining, bool isActive}) _getWindowStatus() {
-    final startIstirahat = DateTime(_now.year, _now.month, _now.day, 12, 0, 0);
-    final midIstirahat = DateTime(_now.year, _now.month, _now.day, 12, 30, 0);
-    final endIstirahat = DateTime(_now.year, _now.month, _now.day, 13, 0, 0);
-
-    if (!_now.isBefore(startIstirahat) && _now.isBefore(midIstirahat)) {
-      // 12:00:00 - 12:29:59 -> Masuk Presensi Istirahat
-      return (
-        title: 'Jendela Presensi Istirahat',
-        remaining: midIstirahat.difference(_now),
-        isActive: true,
-      );
-    } else if (!_now.isBefore(midIstirahat) && _now.isBefore(endIstirahat)) {
-      // 12:30:00 - 12:59:59 -> Masuk Presensi Kembali Istirahat
-      return (
-        title: 'Jendela Presensi Kembali Istirahat',
-        remaining: endIstirahat.difference(_now),
-        isActive: true,
-      );
-    } else if (_now.isBefore(startIstirahat)) {
-      // Sebelum jam 12:00 -> Hitung mundur menuju pembukaan Jendela Istirahat (12:00)
-      return (
-        title: 'Jendela Presensi Istirahat (12:00 - 13:00)',
-        remaining: startIstirahat.difference(_now),
-        isActive: false,
-      );
-    } else {
-      // Lewat jam 13:00
-      return (
-        title: 'Jendela Presensi Istirahat Ditutup',
-        remaining: Duration.zero,
-        isActive: false,
-      );
-    }
+    final item = widget.schedule;
+    return (title: item.label, remaining: Duration(seconds: item.secondsUntilChange ?? 0), isActive: item.available);
   }
 
   @override

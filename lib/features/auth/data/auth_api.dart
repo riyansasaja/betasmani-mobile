@@ -53,6 +53,16 @@ class AuthApi {
     try { await _request('POST', '/api/v1/auth/logout'); } finally { await storage.clearToken(); }
   }
 
+  Future<Map<String, dynamic>> attendanceSchedules() async {
+    return _request('GET', '/api/v1/attendance-schedules');
+  }
+
+  Future<Map<String, dynamic>> workCalendar({required DateTime from, required DateTime to}) async {
+    String date(DateTime value) =>
+        '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
+    return _request('GET', '/api/v1/work-calendar?from=${date(from)}&to=${date(to)}');
+  }
+
   Future<Map<String, dynamic>> _request(String method, String path, {Map<String, dynamic>? body, bool withAuth = true, bool retry = true}) async {
     final headers = {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-Installation-ID': await installationId()};
     if (withAuth) { final token = await storage.readToken(); if (token != null) headers['Authorization'] = 'Bearer $token'; }

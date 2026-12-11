@@ -16,10 +16,12 @@ class MainWrapperPage extends StatefulWidget {
 
 class _MainWrapperPageState extends State<MainWrapperPage> {
   int _selectedIndex = 0;
+  bool _attendanceAvailable = false;
+  final _dashboardKey = GlobalKey<DashboardPageState>();
 
   // Placeholder halaman lain sebelum dislicing
 late final List<Widget> _pages = [
-    const DashboardPage(),
+    DashboardPage(key: _dashboardKey, onAttendanceAvailabilityChanged: (available) => setState(() => _attendanceAvailable = available)),
     RiwayatPage(
       onBackToHome: () => setState(() => _selectedIndex = 0),
     ),
@@ -50,6 +52,7 @@ int _simulasiStep = 0;
 
     if (_simulasiStep == 0) {
       AttendanceDialogs.showSuccess(context, time: jamSekarang);
+      _dashboardKey.currentState?.markCurrentAttendance(jamSekarang);
       _simulasiStep = 1;
     } else if (_simulasiStep == 1) {
       AttendanceDialogs.showAlreadyRecorded(context);
@@ -71,7 +74,7 @@ int _simulasiStep = 0;
         width: 62,
         height: 62,
         child: FloatingActionButton(
-          onPressed: _onPresensiPressed,
+          onPressed: _attendanceAvailable ? _onPresensiPressed : null,
           backgroundColor: AppColors.background,
           elevation: 4,
           shape: const CircleBorder(

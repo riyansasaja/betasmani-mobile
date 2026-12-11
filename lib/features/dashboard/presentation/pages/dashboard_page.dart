@@ -1,37 +1,78 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../data/attendance_models.dart';
+import '../../data/attendance_repository.dart';
 import '../widgets/attendance_status_row.dart';
 import '../widgets/attendance_window_card.dart';
 
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key});
+  final ValueChanged<bool>? onAttendanceAvailabilityChanged;
+  const DashboardPage({super.key, this.onAttendanceAvailabilityChanged});
 
   @override
-  State<DashboardPage> createState() => _DashboardPageState();
+  DashboardPageState createState() => DashboardPageState();
 }
 
-class _DashboardPageState extends State<DashboardPage> {
-  late DateTime _now;
+class DashboardPageState extends State<DashboardPage> with WidgetsBindingObserver {
+  DateTime _now = DateTime.now();
   Timer? _clockTimer;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
+  final AttendanceRepository _repository = AttendanceRepository();
+  AttendanceScheduleResponse? _scheduleResponse;
+  WorkCalendarDay? _today;
+  Object? _error;
+  bool _loading = true;
+  final Map<String, String> _recordedTimes = {};
+
+  void markCurrentAttendance(String time) {
+    final next = _nextSchedule;
+    if (next == null) return;
+    setState(() => _recordedTimes[next.type] = time);
+  }
 
   @override
   void initState() {
     super.initState();
-    _now = DateTime.now();
+    WidgetsBinding.instance.addObserver(this);
+    _load();
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
         setState(() {
-          _now = DateTime.now();
+          if (_scheduleResponse != null) _now = _now.add(const Duration(seconds: 1));
         });
       }
     });
+    _connectivitySubscription = Connectivity().onConnectivityChanged.listen((_) => _load());
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() { _loading = true; _error = null; });
+    try {
+      final result = await _repository.load();
+      if (!mounted) return;
+      setState(() { _scheduleResponse = result.schedules; _today = result.today; _now = result.schedules.serverTime; _loading = false; });
+      widget.onAttendanceAvailabilityChanged?.call(_nextSchedule?.available == true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _error = error; _loading = false; });
+      widget.onAttendanceAvailabilityChanged?.call(false);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _load();
   }
 
   @override
   void dispose() {
     _clockTimer?.cancel();
+    _connectivitySubscription?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -170,8 +211,8 @@ class _DashboardPageState extends State<DashboardPage> {
                   ),
                   child: Column(
                     children: [
-                      const Text(
-                        'Kamis, 29 Oktober 2026',
+                      Text(
+                        _dateLabel,
                         style: TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 12,
@@ -189,8 +230,8 @@ class _DashboardPageState extends State<DashboardPage> {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      const Text(
-                        'WITA (Zona Waktu Server)',
+                      Text(
+                        _scheduleResponse == null ? 'Zona Waktu Server' : '${_scheduleResponse!.timezone} (Zona Waktu Server)',
                         style: TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 12,
@@ -231,37 +272,17 @@ class _DashboardPageState extends State<DashboardPage> {
                   ),
                   const SizedBox(height: 8),
 
-                  const AttendanceStatusRow(
-                    title: 'Datang',
-                    time: '08:15',
-                    statusLabel: 'Terlambat',
-                    statusColor: AppColors.errorRed,
-                  ),
-                  const AttendanceStatusRow(
-                    title: 'Istirahat',
-                    time: '12:15',
-                    statusLabel: 'Tepat Waktu',
-                    statusColor: AppColors.successGreen,
-                  ),
-                  const AttendanceStatusRow(
-                    title: 'Kembali Istirahat',
-                    time: '-',
-                    statusLabel: 'Belum',
-                    statusColor: AppColors.disabledGray,
-                    isPending: true,
-                  ),
-                  const AttendanceStatusRow(
-                    title: 'Pulang',
-                    time: '-',
-                    statusLabel: 'Belum',
-                    statusColor: AppColors.disabledGray,
-                    isPending: true,
-                  ),
+                  if (_loading) const Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())
+                  else if (_error != null) _buildError()
+                  else if (_today?.isWorkingDay == false) const Padding(padding: EdgeInsets.all(16), child: Text('Hari ini bukan hari kerja.'))
+                  else if (_scheduleResponse?.schedules.isEmpty ?? true) _buildEmptyState()
+                  else ..._buildRows(),
 
                   const SizedBox(height: 24),
 
                   // Kartu Biru Jendela Presensi
-                  const AttendanceWindowCard(),
+                  if (_error == null && _scheduleResponse?.schedules.isNotEmpty == true)
+                    AttendanceWindowCard(schedule: _nextSchedule!),
                 ],
               ),
             ),
@@ -270,4 +291,26 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
     );
   }
+
+  AttendanceSchedule? get _nextSchedule {
+    final schedules = _scheduleResponse?.schedules ?? const <AttendanceSchedule>[];
+    for (final item in schedules) { if (item.available) return item; }
+    for (final item in schedules) { if (item.status == 'upcoming') return item; }
+    return schedules.isEmpty ? null : schedules.last;
+  }
+
+  String get _dateLabel => '${_weekday(_now.weekday)}, ${_now.day} ${_month(_now.month)} ${_now.year}';
+  String _weekday(int value) => const ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'][value - 1];
+  String _month(int value) => const ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][value - 1];
+
+  List<Widget> _buildRows() => (_scheduleResponse?.schedules ?? const <AttendanceSchedule>[]).map((item) {
+        final recordedTime = _recordedTimes[item.type];
+        final isRecorded = recordedTime != null;
+        final color = isRecorded || item.status == 'available' ? (item.punctuality == 'late' ? AppColors.errorRed : AppColors.successGreen) : AppColors.disabledGray;
+        return AttendanceStatusRow(title: item.label, time: recordedTime ?? (item.status == 'available' ? 'Buka' : '-'), statusLabel: isRecorded ? 'Tercatat' : _statusLabel(item), statusColor: color, isPending: !isRecorded && item.status != 'available');
+      }).toList();
+
+  String _statusLabel(AttendanceSchedule item) => item.status == 'available' ? (item.punctuality == 'late' ? 'Terlambat' : 'Tepat Waktu') : item.status == 'upcoming' ? 'Akan Dibuka' : item.status == 'closed' ? 'Ditutup' : 'Dinonaktifkan';
+  Widget _buildError() => Padding(padding: const EdgeInsets.all(16), child: Column(children: [const Text('Jadwal presensi gagal dimuat.'), TextButton(onPressed: _load, child: const Text('Coba lagi'))]));
+  Widget _buildEmptyState() => const Padding(padding: EdgeInsets.all(16), child: Text('Belum ada jadwal presensi dari server.'));
 }
