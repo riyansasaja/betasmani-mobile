@@ -1,0 +1,12 @@
+{
+    "schema_version": 2,
+    "commit": "45898a23ac699bc1582f6f933f770dcf97cbdd38",
+    "indexed_at": "2026-12-11T05:35:41Z",
+    "project": "my_slicing_app",
+    "nodes": 1188,
+    "edges": 2741,
+    "original_size": 5308416,
+    "compressed_size": 835428,
+    "compression_level": 9,
+    "reconcile_basis": "git-clean-head"
+}
