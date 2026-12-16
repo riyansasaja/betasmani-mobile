@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- The verifier is an HTTP service on the private office LAN. Keep
+         cleartext access limited to the currently registered verifier host. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">192.168.110.51</domain>
+    </domain-config>
+</network-security-config>

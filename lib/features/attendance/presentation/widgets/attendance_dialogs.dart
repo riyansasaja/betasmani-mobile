@@ -206,8 +206,8 @@ class AttendanceDialogs {
                 ),
               ),
               const SizedBox(height: 6),
-                Text(
-                  message,
+              Text(
+                message,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: AppColors.textSecondary,
@@ -215,7 +215,8 @@ class AttendanceDialogs {
                   fontWeight: FontWeight.w500,
                   height: 1.4,
                 ),
-                if (onRetry != null) ...[
+              ),
+              if (onRetry != null) ...[
                   const SizedBox(height: 18),
                   SizedBox(
                     width: double.infinity,
@@ -228,7 +229,6 @@ class AttendanceDialogs {
                     ),
                   ),
                 ],
-              ),
             ],
           ),
         ),

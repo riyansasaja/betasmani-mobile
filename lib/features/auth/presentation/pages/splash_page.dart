@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../data/auth_api.dart';
+import '../../data/auth_models.dart';
 import '../../../main_navigation/presentation/pages/main_wrapper_page.dart';
 import 'login_page.dart';
 
@@ -11,9 +12,13 @@ class _SplashPageState extends State<SplashPage> {
   @override void initState() { super.initState(); _open(); }
   Future<void> _open() async {
     String? token;
+    String? name;
+    String? nip;
     try {
       final api = AuthApi();
       token = await api.storage.readToken().timeout(const Duration(seconds: 3));
+      name = await api.storage.readUserName();
+      nip = await api.storage.readUserNip();
     } catch (_) {
       token = null;
     }
@@ -21,7 +26,9 @@ class _SplashPageState extends State<SplashPage> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => token == null ? const LoginPage() : const MainWrapperPage(),
+        builder: (_) => token == null
+            ? const LoginPage()
+            : MainWrapperPage(user: AuthUser(id: 0, name: name ?? '', nip: nip ?? '')),
       ),
     );
   }

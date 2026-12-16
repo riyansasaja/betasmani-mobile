@@ -47,8 +47,9 @@ class AuthSession {
 class AuthException implements Exception {
   final String message;
   final int? statusCode;
+  final String? code;
   final Duration? retryAfter;
-  const AuthException(this.message, {this.statusCode, this.retryAfter});
+  const AuthException(this.message, {this.statusCode, this.code, this.retryAfter});
   @override
   String toString() => message;
 }

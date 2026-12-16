@@ -12,7 +12,9 @@ import '../../../network/data/network_models.dart';
 import 'package:uuid/uuid.dart';
 
 class MainWrapperPage extends StatefulWidget {
-  const MainWrapperPage({super.key});
+  final AuthUser? user;
+
+  const MainWrapperPage({super.key, this.user});
 
   @override
   State<MainWrapperPage> createState() => _MainWrapperPageState();
@@ -27,7 +29,7 @@ class _MainWrapperPageState extends State<MainWrapperPage> {
 
   // Placeholder halaman lain sebelum dislicing
 late final List<Widget> _pages = [
-    DashboardPage(key: _dashboardKey, onAttendanceAvailabilityChanged: (available) => setState(() => _attendanceAvailable = available)),
+    DashboardPage(user: widget.user, key: _dashboardKey, onAttendanceAvailabilityChanged: (available) => setState(() => _attendanceAvailable = available)),
     RiwayatPage(
       onBackToHome: () => setState(() => _selectedIndex = 0),
     ),
@@ -49,6 +51,7 @@ late final List<Widget> _pages = [
               final result = await _attendanceRepository.validateAndSubmit(type: schedule.type, idempotencyKey: _idempotencyKey);
               if (!mounted) return;
               Navigator.pop(context);
+              _idempotencyKey = null;
               if (result.replayed) {
                 AttendanceDialogs.showAlreadyRecorded(context);
               } else {
@@ -56,7 +59,6 @@ late final List<Widget> _pages = [
                 final time = recordedAt == null ? '-' : '${recordedAt.hour.toString().padLeft(2, '0')}:${recordedAt.minute.toString().padLeft(2, '0')}:${recordedAt.second.toString().padLeft(2, '0')}';
                 AttendanceDialogs.showSuccess(context, time: time, statusLabel: result.punctuality == 'late' ? 'Terlambat' : 'Tepat Waktu', statusColor: result.punctuality == 'late' ? AppColors.errorRed : AppColors.successGreen);
                 _dashboardKey.currentState?.markCurrentAttendance(time);
-                _idempotencyKey = null;
               }
             } on NetworkException catch (error) {
               if (mounted) {
@@ -65,8 +67,20 @@ late final List<Widget> _pages = [
               }
             } on AuthException catch (error) {
               if (mounted) {
+                // A retry validates the network again and therefore receives
+                // a new proof. It must not reuse the previous idempotency key,
+                // otherwise the server correctly returns 409 for a changed
+                // payload under the same key.
+                if (error.statusCode == 409 && error.code == 'ATTENDANCE_ALREADY_EXISTS') {
+                  _idempotencyKey = null;
+                  Navigator.pop(context);
+                  AttendanceDialogs.showAlreadyRecorded(context);
+                  await _dashboardKey.currentState?.reload();
+                  return;
+                }
+                if (error.statusCode == 409) _idempotencyKey = null;
                 Navigator.pop(context);
-                AttendanceDialogs.showFailure(context, _authMessage(error), onRetry: error.statusCode == 429 ? _onPresensiPressed : null);
+                AttendanceDialogs.showFailure(context, _authMessage(error), onRetry: error.statusCode == 409 || error.statusCode == 429 ? _onPresensiPressed : null);
               }
             }
   }
@@ -82,6 +96,7 @@ late final List<Widget> _pages = [
 
   String _authMessage(AuthException error) => switch (error.statusCode) {
         401 => 'Sesi Anda telah berakhir. Silakan masuk kembali.',
+        409 => 'Permintaan presensi berubah. Silakan coba lagi.',
         429 => 'Terlalu banyak percobaan. Silakan coba lagi sebentar.',
         _ => 'Presensi gagal diproses. Silakan coba lagi.',
       };

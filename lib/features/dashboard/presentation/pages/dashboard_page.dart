@@ -3,14 +3,16 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../auth/data/auth_models.dart';
 import '../../data/attendance_models.dart';
 import '../../data/attendance_repository.dart';
 import '../widgets/attendance_status_row.dart';
 import '../widgets/attendance_window_card.dart';
 
 class DashboardPage extends StatefulWidget {
+  final AuthUser? user;
   final ValueChanged<bool>? onAttendanceAvailabilityChanged;
-  const DashboardPage({super.key, this.onAttendanceAvailabilityChanged});
+  const DashboardPage({super.key, this.user, this.onAttendanceAvailabilityChanged});
 
   @override
   DashboardPageState createState() => DashboardPageState();
@@ -31,7 +33,10 @@ class DashboardPageState extends State<DashboardPage> with WidgetsBindingObserve
     final next = _nextSchedule;
     if (next == null) return;
     setState(() => _recordedTimes[next.type] = time);
+    widget.onAttendanceAvailabilityChanged?.call(nextAvailableAttendance != null);
   }
+
+  Future<void> reload() => _load();
 
   AttendanceSchedule? get nextAvailableAttendance => _nextSchedule?.available == true ? _nextSchedule : null;
 
@@ -56,8 +61,8 @@ class DashboardPageState extends State<DashboardPage> with WidgetsBindingObserve
     try {
       final result = await _repository.load();
       if (!mounted) return;
-      setState(() { _scheduleResponse = result.schedules; _today = result.today; _now = result.schedules.serverTime; _loading = false; });
-      widget.onAttendanceAvailabilityChanged?.call(_nextSchedule?.available == true);
+      setState(() { _scheduleResponse = result.schedules; _today = result.today; _now = result.schedules.serverTime; _recordedTimes..clear()..addAll(result.recordedTimes); _loading = false; });
+      widget.onAttendanceAvailabilityChanged?.call(nextAvailableAttendance != null);
     } catch (error) {
       if (!mounted) return;
       setState(() { _error = error; _loading = false; });
@@ -171,8 +176,8 @@ class DashboardPageState extends State<DashboardPage> with WidgetsBindingObserve
                                   ),
                                 ),
                                 const SizedBox(height: 10),
-                                const Text(
-                                  'Nama Pegawai',
+                                Text(
+                                  widget.user?.name.isNotEmpty == true ? widget.user!.name : 'Nama Pegawai',
                                   style: TextStyle(
                                     color: AppColors.background,
                                     fontSize: 18,
@@ -180,8 +185,8 @@ class DashboardPageState extends State<DashboardPage> with WidgetsBindingObserve
                                   ),
                                 ),
                                 const SizedBox(height: 3),
-                                const Text(
-                                  'NIP. 123456789012345678',
+                                Text(
+                                  'NIP. ${widget.user?.nip.isNotEmpty == true ? widget.user!.nip : '-'}',
                                   style: TextStyle(
                                     color: AppColors.background,
                                     fontSize: 12,
@@ -299,8 +304,8 @@ class DashboardPageState extends State<DashboardPage> with WidgetsBindingObserve
 
   AttendanceSchedule? get _nextSchedule {
     final schedules = _scheduleResponse?.schedules ?? const <AttendanceSchedule>[];
-    for (final item in schedules) { if (item.available) return item; }
-    for (final item in schedules) { if (item.status == 'upcoming') return item; }
+    for (final item in schedules) { if (item.available && !_recordedTimes.containsKey(item.type)) return item; }
+    for (final item in schedules) { if (item.status == 'upcoming' && !_recordedTimes.containsKey(item.type)) return item; }
     return schedules.isEmpty ? null : schedules.last;
   }
 

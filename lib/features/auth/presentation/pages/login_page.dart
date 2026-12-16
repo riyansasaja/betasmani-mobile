@@ -87,7 +87,7 @@ class _LoginPageState extends State<LoginPage> {
       } else if (session.device?.status == 'rejected' || session.device?.status == 'revoked') {
         throw const AuthException('Perangkat tidak diizinkan menggunakan aplikasi.');
       } else {
-        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainWrapperPage()));
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => MainWrapperPage(user: session.user)));
       }
     } on AuthException catch (e) {
       if (mounted) StatusDialog.show(context, title: 'Login Gagal', message: e.message, isError: true);

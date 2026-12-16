@@ -34,6 +34,7 @@ class AuthApi {
     }, withAuth: false);
     final session = AuthSession.fromJson(response['data'] as Map<String, dynamic>);
     await storage.saveToken(session.accessToken);
+    await storage.saveUser(name: session.user.name, nip: session.user.nip);
     return session;
   }
 
@@ -41,6 +42,7 @@ class AuthApi {
     final response = await _request('PUT', '/api/v1/auth/initial-password', body: {'password': password, 'password_confirmation': confirmation});
     final session = AuthSession.fromJson(response['data'] as Map<String, dynamic>);
     await storage.saveToken(session.accessToken);
+    await storage.saveUser(name: session.user.name, nip: session.user.nip);
     return session;
   }
 
@@ -50,11 +52,16 @@ class AuthApi {
   }
 
   Future<void> logout() async {
-    try { await _request('POST', '/api/v1/auth/logout'); } finally { await storage.clearToken(); }
+    try { await _request('POST', '/api/v1/auth/logout'); } finally { await storage.clearToken(); await storage.clearUser(); }
   }
 
   Future<Map<String, dynamic>> attendanceSchedules() async {
     return _request('GET', '/api/v1/attendance-schedules');
+  }
+
+  Future<Map<String, dynamic>> attendanceHistory({required DateTime date}) async {
+    final value = '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    return _request('GET', '/api/v1/account/attendances?start_date=$value&end_date=$value&per_page=100');
   }
 
   Future<Map<String, dynamic>> workCalendar({required DateTime from, required DateTime to}) async {
@@ -96,7 +103,7 @@ class AuthApi {
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final retryAfter = int.tryParse(response.headers['retry-after'] ?? '');
-      throw AuthException(json['message'] as String? ?? 'Terjadi kesalahan pada server.', statusCode: response.statusCode, retryAfter: retryAfter == null ? null : Duration(seconds: retryAfter));
+      throw AuthException(json['message'] as String? ?? 'Terjadi kesalahan pada server.', statusCode: response.statusCode, code: json['code'] as String? ?? json['error_code'] as String?, retryAfter: retryAfter == null ? null : Duration(seconds: retryAfter));
     }
     return json;
   }

@@ -59,7 +59,7 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
       if (session.device?.status == 'pending') {
         Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => DevicePendingPage(api: _api, code: session.device?.code)), (_) => false);
       } else {
-        Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const MainWrapperPage()), (_) => false);
+        Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => MainWrapperPage(user: session.user)), (_) => false);
       }
     } on AuthException catch (e) {
       if (mounted) StatusDialog.show(context, title: 'Password gagal dibuat', message: e.message, isError: true);
