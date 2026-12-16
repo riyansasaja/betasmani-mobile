@@ -63,6 +63,11 @@ class AuthApi {
     return _request('GET', '/api/v1/work-calendar?from=${date(from)}&to=${date(to)}');
   }
 
+  Future<Map<String, dynamic>> networkChallenge() => _request('POST', '/api/v1/network/challenges');
+
+  Future<Map<String, dynamic>> verifyNetworkChallenge(String challengeId, String signature) =>
+      _request('POST', '/api/v1/network/challenges/$challengeId/verify', body: {'signature': signature});
+
   Future<Map<String, dynamic>> _request(String method, String path, {Map<String, dynamic>? body, bool withAuth = true, bool retry = true}) async {
     final headers = {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-Installation-ID': await installationId()};
     if (withAuth) { final token = await storage.readToken(); if (token != null) headers['Authorization'] = 'Bearer $token'; }
