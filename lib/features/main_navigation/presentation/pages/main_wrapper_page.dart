@@ -6,6 +6,10 @@ import '../../../history/presentation/pages/riwayat_page.dart';
 import '../../../account/presentation/pages/account_page.dart';
 import '../../../help/presentation/pages/bantuan_page.dart';
 import '../../../auth/data/auth_api.dart';
+import '../../../auth/data/auth_models.dart';
+import '../../../dashboard/data/attendance_repository.dart';
+import '../../../network/data/network_models.dart';
+import 'package:uuid/uuid.dart';
 
 class MainWrapperPage extends StatefulWidget {
   const MainWrapperPage({super.key});
@@ -18,6 +22,8 @@ class _MainWrapperPageState extends State<MainWrapperPage> {
   int _selectedIndex = 0;
   bool _attendanceAvailable = false;
   final _dashboardKey = GlobalKey<DashboardPageState>();
+          final AttendanceRepository _attendanceRepository = AttendanceRepository();
+          String? _idempotencyKey;
 
   // Placeholder halaman lain sebelum dislicing
 late final List<Widget> _pages = [
@@ -34,34 +40,51 @@ late final List<Widget> _pages = [
     ),
   ];
 
-int _simulasiStep = 0;
-
   Future<void> _onPresensiPressed() async {
-    // 1. Tampilkan pop-up Memeriksa Koneksi Perangkat
     AttendanceDialogs.showVerifying(context);
-
-    // Simulasi delay pengecekan koneksi 1.5 detik
-    await Future.delayed(const Duration(milliseconds: 1500));
-    if (!mounted) return;
-    Navigator.pop(context); // Tutup dialog loading
-
-    // 2. Tampilkan hasil sesuai simulasi berurutan
-    final now = DateTime.now();
-    final jamSekarang =
-        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
-
-    if (_simulasiStep == 0) {
-      AttendanceDialogs.showSuccess(context, time: jamSekarang);
-      _dashboardKey.currentState?.markCurrentAttendance(jamSekarang);
-      _simulasiStep = 1;
-    } else if (_simulasiStep == 1) {
-      AttendanceDialogs.showAlreadyRecorded(context);
-      _simulasiStep = 2;
-    } else {
-      AttendanceDialogs.showWifiFailed(context);
-      _simulasiStep = 0;
-    }
+            final schedule = _dashboardKey.currentState?.nextAvailableAttendance;
+            if (schedule == null) { Navigator.pop(context); return; }
+            _idempotencyKey ??= const Uuid().v4();
+            try {
+              final result = await _attendanceRepository.validateAndSubmit(type: schedule.type, idempotencyKey: _idempotencyKey);
+              if (!mounted) return;
+              Navigator.pop(context);
+              if (result.replayed) {
+                AttendanceDialogs.showAlreadyRecorded(context);
+              } else {
+                final recordedAt = result.recordedAt?.toLocal();
+                final time = recordedAt == null ? '-' : '${recordedAt.hour.toString().padLeft(2, '0')}:${recordedAt.minute.toString().padLeft(2, '0')}:${recordedAt.second.toString().padLeft(2, '0')}';
+                AttendanceDialogs.showSuccess(context, time: time, statusLabel: result.punctuality == 'late' ? 'Terlambat' : 'Tepat Waktu', statusColor: result.punctuality == 'late' ? AppColors.errorRed : AppColors.successGreen);
+                _dashboardKey.currentState?.markCurrentAttendance(time);
+                _idempotencyKey = null;
+              }
+            } on NetworkException catch (error) {
+              if (mounted) {
+                Navigator.pop(context);
+                AttendanceDialogs.showFailure(context, _networkMessage(error), onRetry: _onPresensiPressed);
+              }
+            } on AuthException catch (error) {
+              if (mounted) {
+                Navigator.pop(context);
+                AttendanceDialogs.showFailure(context, _authMessage(error), onRetry: error.statusCode == 429 ? _onPresensiPressed : null);
+              }
+            }
   }
+
+  String _networkMessage(NetworkException error) => switch (error.code) {
+        NetworkError.verifierUnreachable => 'Verifier kantor tidak terjangkau. Periksa Wi-Fi kantor lalu coba lagi.',
+        NetworkError.wrongSatker => 'Perangkat terhubung ke Wi-Fi satker lain. Hubungkan ke jaringan kantor yang benar lalu coba lagi.',
+        NetworkError.internetUnavailable => 'Koneksi internet bermasalah. Periksa koneksi internet lalu coba lagi.',
+        NetworkError.invalidProof => 'Bukti jaringan sudah kedaluwarsa. Silakan coba lagi.',
+        NetworkError.timeout => 'Verifikasi jaringan melewati batas waktu. Silakan coba lagi.',
+        NetworkError.server => 'Validasi jaringan gagal diproses. Silakan coba lagi.',
+      };
+
+  String _authMessage(AuthException error) => switch (error.statusCode) {
+        401 => 'Sesi Anda telah berakhir. Silakan masuk kembali.',
+        429 => 'Terlalu banyak percobaan. Silakan coba lagi sebentar.',
+        _ => 'Presensi gagal diproses. Silakan coba lagi.',
+      };
 
   @override
   Widget build(BuildContext context) {

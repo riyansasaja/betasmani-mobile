@@ -63,6 +63,10 @@ class AttendanceDialogs {
     );
   }
 
+  static void showFailure(BuildContext context, String message, {VoidCallback? onRetry}) {
+    _showAlertCard(context, title: 'Presensi Gagal', message: message, onRetry: onRetry);
+  }
+
   /// 3. Pop-up Berhasil: Menampilkan Jam & Badge Status (Tepat Waktu / Terlambat)
   static void showSuccess(
     BuildContext context, {
@@ -164,6 +168,7 @@ class AttendanceDialogs {
     BuildContext context, {
     required String title,
     required String message,
+    VoidCallback? onRetry,
   }) {
     showDialog(
       context: context,
@@ -201,8 +206,8 @@ class AttendanceDialogs {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
-                message,
+                Text(
+                  message,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: AppColors.textSecondary,
@@ -210,6 +215,19 @@ class AttendanceDialogs {
                   fontWeight: FontWeight.w500,
                   height: 1.4,
                 ),
+                if (onRetry != null) ...[
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        onRetry();
+                      },
+                      child: const Text('Coba Lagi'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

@@ -18,6 +18,25 @@ class AttendanceSchedule {
       );
 }
 
+class AttendanceSubmission {
+  final bool replayed;
+  final DateTime? recordedAt;
+  final String? punctuality;
+  final String? nextType;
+
+  const AttendanceSubmission({this.replayed = false, this.recordedAt, this.punctuality, this.nextType});
+
+  factory AttendanceSubmission.fromJson(Map<String, dynamic> json) {
+    final data = (json['data'] as Map?)?.cast<String, dynamic>() ?? json;
+    return AttendanceSubmission(
+      replayed: json['replayed'] == true || data['replayed'] == true,
+      recordedAt: DateTime.tryParse(data['recorded_at'] as String? ?? ''),
+      punctuality: data['punctuality'] as String?,
+      nextType: data['next_type'] as String?,
+    );
+  }
+}
+
 class AttendanceScheduleResponse {
   final DateTime serverTime;
   final String timezone;

@@ -2,6 +2,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_slicing_app/features/dashboard/data/attendance_models.dart';
 
 void main() {
+  test('parses a recorded attendance response and replay', () {
+    final result = AttendanceSubmission.fromJson({
+      'data': {
+        'recorded_at': '2026-12-16T08:01:02+08:00',
+        'punctuality': 'on_time',
+        'next_type': 'keluar_istirahat',
+      },
+    });
+    expect(result.replayed, isFalse);
+    expect(result.recordedAt?.hour, 8);
+    expect(result.punctuality, 'on_time');
+    expect(result.nextType, 'keluar_istirahat');
+
+    expect(AttendanceSubmission.fromJson({'replayed': true}).replayed, isTrue);
+  });
+
   test('parses API V2 schedule status and punctuality', () {
     final response = AttendanceScheduleResponse.fromJson({
       'server_time': '2026-12-11T07:29:49+08:00',

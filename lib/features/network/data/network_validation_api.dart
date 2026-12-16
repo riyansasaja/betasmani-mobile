@@ -27,6 +27,21 @@ class NetworkValidationApi {
       if (signature == null || signature.isEmpty) throw const NetworkException(NetworkError.verifierUnreachable, 'Respons verifier kantor tidak valid.');
       final verified = await auth.verifyNetworkChallenge(challenge.challengeId, signature);
       return NetworkProof.fromJson((verified['data'] as Map).cast<String, dynamic>());
-    } on NetworkException { rethrow; } on SocketException { throw const NetworkException(NetworkError.internetUnavailable, 'Koneksi internet bermasalah.'); } on http.ClientException { throw const NetworkException(NetworkError.verifierUnreachable, 'Verifier kantor tidak terjangkau.'); } on FormatException { throw const NetworkException(NetworkError.server, 'Respons jaringan tidak valid.'); } on TimeoutException { throw const NetworkException(NetworkError.verifierUnreachable, 'Verifier kantor tidak terjangkau.'); }
+    } on NetworkException {
+      rethrow;
+    } on AuthException catch (error) {
+      if (error.statusCode == 403) {
+        throw const NetworkException(NetworkError.wrongSatker, 'Perangkat terhubung ke Wi-Fi satker lain.');
+      }
+      rethrow;
+    } on SocketException {
+      throw const NetworkException(NetworkError.internetUnavailable, 'Koneksi internet bermasalah.');
+    } on http.ClientException {
+      throw const NetworkException(NetworkError.verifierUnreachable, 'Verifier kantor tidak terjangkau.');
+    } on FormatException {
+      throw const NetworkException(NetworkError.server, 'Respons jaringan tidak valid.');
+    } on TimeoutException {
+      throw const NetworkException(NetworkError.verifierUnreachable, 'Verifier kantor tidak terjangkau.');
+    }
   }
 }

@@ -33,6 +33,8 @@ class DashboardPageState extends State<DashboardPage> with WidgetsBindingObserve
     setState(() => _recordedTimes[next.type] = time);
   }
 
+  AttendanceSchedule? get nextAvailableAttendance => _nextSchedule?.available == true ? _nextSchedule : null;
+
   @override
   void initState() {
     super.initState();
@@ -147,6 +149,9 @@ class DashboardPageState extends State<DashboardPage> with WidgetsBindingObserve
                       ),
                       // Konten Avatar, Nama & NIP (Diturunkan agar tidak mepet atas)
                       SafeArea(
+                        // Header memiliki tinggi tetap; bottom inset tidak perlu
+                        // mengurangi ruang konten avatar di dalam header.
+                        bottom: false,
                         child: Center(
                           child: Padding(
                             padding: const EdgeInsets.only(top: 64),
