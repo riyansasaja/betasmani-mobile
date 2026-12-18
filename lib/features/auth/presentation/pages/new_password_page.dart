@@ -19,7 +19,8 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
     if (!_valid) { StatusDialog.show(context, title: 'PIN gagal dibuat', message: 'PIN harus tepat 6 digit angka, tidak boleh 123456, dan konfirmasi harus sama.', isError: true); return; }
     setState(() => _loading = true);
     try { final s = await _api.changeInitialPin(_pin.text, _confirm.text); if (!mounted) return;
-      if (s.device?.status == 'pending' || s.device?.mobileAccessGranted == false) { Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => DevicePendingPage(api: _api, code: s.device?.code)), (_) => false); }
+      final device = s.device ?? await _api.deviceStatus();
+      if (device.status == 'pending' || !device.mobileAccessGranted) { Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => DevicePendingPage(api: _api, code: device.code)), (_) => false); }
       else { Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => MainWrapperPage(user: s.user)), (_) => false); }
     } on AuthException catch (e) { if (mounted) StatusDialog.show(context, title: 'PIN gagal dibuat', message: e.message, isError: true); }
     finally { if (mounted) setState(() => _loading = false); }

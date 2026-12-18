@@ -41,8 +41,19 @@ class AuthApi {
 
   Future<AuthSession> changeInitialPin(String pin, String confirmation) async {
     final response = await _request('PUT', '/api/v1/account/pin', body: {'pin': pin, 'pin_confirmation': confirmation});
-    final session = AuthSession.fromJson(response['data'] as Map<String, dynamic>);
-    await storage.saveToken(session.accessToken);
+    final rawData = response['data'];
+    final data = rawData is Map ? rawData.cast<String, dynamic>() : response;
+    final parsed = AuthSession.fromJson(data);
+    final existingToken = await storage.readToken();
+    final storedName = await storage.readUserName() ?? '';
+    final storedNip = await storage.readUserNip() ?? '';
+    final session = AuthSession(
+      accessToken: parsed.accessToken.isNotEmpty ? parsed.accessToken : (existingToken ?? ''),
+      requiresPinChange: false,
+      user: parsed.user.nip.isNotEmpty ? parsed.user : AuthUser(id: 0, name: storedName, nip: storedNip),
+      device: parsed.device,
+    );
+    if (parsed.accessToken.isNotEmpty) await storage.saveToken(parsed.accessToken);
     await storage.saveUser(name: session.user.name, nip: session.user.nip);
     await storage.saveRequiresPinChange(false);
     return session;
