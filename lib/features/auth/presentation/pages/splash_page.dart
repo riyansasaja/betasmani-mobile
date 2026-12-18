@@ -3,6 +3,7 @@ import '../../data/auth_api.dart';
 import '../../data/auth_models.dart';
 import '../../../main_navigation/presentation/pages/main_wrapper_page.dart';
 import 'login_page.dart';
+import 'new_password_page.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
@@ -14,11 +15,13 @@ class _SplashPageState extends State<SplashPage> {
     String? token;
     String? name;
     String? nip;
+    bool requiresPinChange = false;
     try {
       final api = AuthApi();
       token = await api.storage.readToken().timeout(const Duration(seconds: 3));
       name = await api.storage.readUserName();
       nip = await api.storage.readUserNip();
+      requiresPinChange = await api.storage.readRequiresPinChange();
     } catch (_) {
       token = null;
     }
@@ -28,7 +31,9 @@ class _SplashPageState extends State<SplashPage> {
       MaterialPageRoute(
         builder: (_) => token == null
             ? const LoginPage()
-            : MainWrapperPage(user: AuthUser(id: 0, name: name ?? '', nip: nip ?? '')),
+            : requiresPinChange
+                ? NewPasswordPage(api: AuthApi())
+                : MainWrapperPage(user: AuthUser(id: 0, name: name ?? '', nip: nip ?? '')),
       ),
     );
   }

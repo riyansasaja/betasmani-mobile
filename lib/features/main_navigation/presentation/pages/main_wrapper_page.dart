@@ -36,6 +36,7 @@ late final List<Widget> _pages = [
     AkunPage(
       onBackToHome: () => setState(() => _selectedIndex = 0),
       api: AuthApi(),
+      user: widget.user,
     ),
     BantuanPage(
       onBackToHome: () => setState(() => _selectedIndex = 0),

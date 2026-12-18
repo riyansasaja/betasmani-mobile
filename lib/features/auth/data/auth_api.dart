@@ -27,23 +27,37 @@ class AuthApi {
     return '${info.manufacturer} ${info.model}'.trim();
   }
 
-  Future<AuthSession> login({required String nip, required String password}) async {
+  Future<AuthSession> login({required String nip, required String pin}) async {
     final response = await _request('POST', '/api/v1/auth/login', body: {
-      'nip': nip.trim(), 'password': password, 'installation_id': await installationId(),
+      'nip': nip.trim(), 'pin': pin, 'installation_id': await installationId(),
       'device_name': await deviceName(), 'platform': 'android',
     }, withAuth: false);
     final session = AuthSession.fromJson(response['data'] as Map<String, dynamic>);
     await storage.saveToken(session.accessToken);
     await storage.saveUser(name: session.user.name, nip: session.user.nip);
+    await storage.saveRequiresPinChange(session.requiresPinChange);
     return session;
   }
 
-  Future<AuthSession> changeInitialPassword(String password, String confirmation) async {
-    final response = await _request('PUT', '/api/v1/auth/initial-password', body: {'password': password, 'password_confirmation': confirmation});
+  Future<AuthSession> changeInitialPin(String pin, String confirmation) async {
+    final response = await _request('PUT', '/api/v1/account/pin', body: {'pin': pin, 'pin_confirmation': confirmation});
     final session = AuthSession.fromJson(response['data'] as Map<String, dynamic>);
     await storage.saveToken(session.accessToken);
     await storage.saveUser(name: session.user.name, nip: session.user.nip);
+    await storage.saveRequiresPinChange(false);
     return session;
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String password,
+    required String confirmation,
+  }) async {
+    await _request('PUT', '/api/v1/account/password', body: {
+      'current_password': currentPassword,
+      'password': password,
+      'password_confirmation': confirmation,
+    });
   }
 
   Future<DeviceInfo> deviceStatus() async {

@@ -28,15 +28,15 @@ class DeviceInfo {
 
 class AuthSession {
   final String accessToken;
-  final bool requiresPasswordChange;
+  final bool requiresPinChange;
   final AuthUser user;
   final DeviceInfo? device;
 
-  const AuthSession({required this.accessToken, required this.requiresPasswordChange, required this.user, this.device});
+  const AuthSession({required this.accessToken, required this.requiresPinChange, required this.user, this.device});
 
   factory AuthSession.fromJson(Map<String, dynamic> json) => AuthSession(
         accessToken: json['access_token'] as String? ?? '',
-        requiresPasswordChange: json['requires_password_change'] as bool? ?? false,
+        requiresPinChange: json['requires_pin_change'] as bool? ?? false,
         user: AuthUser.fromJson((json['user'] as Map?)?.cast<String, dynamic>() ?? const {}),
         device: (json['device'] as Map?) == null
             ? null

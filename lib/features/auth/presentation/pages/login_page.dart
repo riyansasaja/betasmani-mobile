@@ -18,8 +18,7 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final TextEditingController _nipController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
-  bool _obscurePassword = true;
+  final TextEditingController _pinController = TextEditingController();
 
   // State untuk simulasi Rate Limit (Terlalu banyak percobaan)
   int _failedAttempts = 0;
@@ -60,7 +59,7 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _handleLogin() async {
     if (_isLocked) return;
 
-    if (_nipController.text.isEmpty || _passwordController.text.isEmpty) {
+    if (_nipController.text.isEmpty || !RegExp(r'^\d{6}$').hasMatch(_pinController.text)) {
       _failedAttempts++;
 
       if (_failedAttempts >= 5) {
@@ -70,7 +69,7 @@ class _LoginPageState extends State<LoginPage> {
         StatusDialog.show(
           context,
           title: 'Login Gagal',
-          message: 'NIP atau password tidak valid',
+          message: 'NIP atau PIN harus diisi. PIN harus tepat 6 digit.',
           isError: true,
         );
       }
@@ -78,16 +77,16 @@ class _LoginPageState extends State<LoginPage> {
     }
     setState(() => _isLoading = true);
     try {
-      final session = await _api.login(nip: _nipController.text, password: _passwordController.text);
+      final session = await _api.login(nip: _nipController.text, pin: _pinController.text);
       if (!mounted) return;
-      if (session.requiresPasswordChange) {
+      if (session.requiresPinChange) {
         Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => NewPasswordPage(api: _api)));
-      } else if (session.device?.status == 'pending') {
-        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => DevicePendingPage(api: _api, code: session.device?.code)));
-      } else if (session.device?.status == 'rejected' || session.device?.status == 'revoked') {
+              } else if (session.device?.status == 'rejected' || session.device?.status == 'revoked') {
         throw const AuthException('Perangkat tidak diizinkan menggunakan aplikasi.');
-      } else {
-        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => MainWrapperPage(user: session.user)));
+              } else if (session.device?.mobileAccessGranted == true) {
+                Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => MainWrapperPage(user: session.user)));
+              } else {
+                Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => DevicePendingPage(api: _api, code: session.device?.code)));
       }
     } on AuthException catch (e) {
       if (mounted) StatusDialog.show(context, title: 'Login Gagal', message: e.message, isError: true);
@@ -107,7 +106,7 @@ class _LoginPageState extends State<LoginPage> {
   void dispose() {
     _countdownTimer?.cancel();
     _nipController.dispose();
-    _passwordController.dispose();
+    _pinController.dispose();
     super.dispose();
   }
 
@@ -175,14 +174,14 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Label Password
+                    // Label PIN
                     const Row(
                       children: [
                         Icon(Icons.lock_outline_rounded,
                             size: 20, color: AppColors.textPrimary),
                         SizedBox(width: 8),
                         Text(
-                          'Password',
+                          'PIN',
                           style: TextStyle(
                             color: AppColors.textPrimary,
                             fontSize: 14,
@@ -192,14 +191,18 @@ class _LoginPageState extends State<LoginPage> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    // Input Password
+                    // Input PIN
                     TextField(
-                      controller: _passwordController,
-                      obscureText: _obscurePassword,
+                      controller: _pinController,
+                      obscureText: true,
+                      keyboardType: TextInputType.number,
+                      maxLength: 6,
+                      buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
+                      onChanged: (_) => setState(() {}),
                       style: const TextStyle(
                           fontSize: 14, color: AppColors.textPrimary),
                       decoration: InputDecoration(
-                        hintText: 'Masukkan password',
+                        hintText: 'Masukkan PIN 6 digit',
                         hintStyle: const TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 14,
@@ -209,20 +212,6 @@ class _LoginPageState extends State<LoginPage> {
                         fillColor: AppColors.background,
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 14),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                            color: AppColors.textSecondary,
-                            size: 20,
-                          ),
-                          onPressed: () {
-                            setState(() {
-                              _obscurePassword = !_obscurePassword;
-                            });
-                          },
-                        ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide:
@@ -236,7 +225,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
 
-                    // Tombol Lupa Password
+                    // Bantuan PIN
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
@@ -250,7 +239,7 @@ class _LoginPageState extends State<LoginPage> {
                           padding: const EdgeInsets.symmetric(vertical: 8),
                         ),
                         child: const Text(
-                          'Lupa password?',
+                          'Lupa PIN?',
                           style: TextStyle(
                             color: AppColors.primaryBlue,
                             fontSize: 12,
