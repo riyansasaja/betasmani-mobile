@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../dashboard/presentation/widgets/attendance_status_row.dart';
+import '../../data/history_repository.dart';
+import '../../../auth/data/auth_models.dart';
 import 'pilih_tanggal_page.dart';
 
 class RiwayatPage extends StatefulWidget {
@@ -13,8 +15,11 @@ class RiwayatPage extends StatefulWidget {
 }
 
 class _RiwayatPageState extends State<RiwayatPage> {
-  // Default sesuai desain Figma: Senin, 04 November 2026 (atau disesuaikan tahun berjalan)
-  DateTime _selectedDate = DateTime(2026, 11, 4);
+  DateTime _selectedDate = DateTime.now();
+  final HistoryRepository _repository = HistoryRepository();
+  List<AttendanceHistoryItem> _items = const [];
+  bool _isLoading = true;
+  String? _errorMessage;
 
   static const List<String> _monthNames = [
     'Januari',
@@ -52,6 +57,67 @@ class _RiwayatPageState extends State<RiwayatPage> {
     return '$dayName, $_formattedShortDate';
   }
 
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final items = await _repository.loadForDate(_selectedDate);
+      if (!mounted) return;
+      setState(() {
+        _items = items;
+        _isLoading = false;
+      });
+    } on AuthException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _items = const [];
+        _isLoading = false;
+        _errorMessage = error.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _items = const [];
+        _isLoading = false;
+        _errorMessage = 'Riwayat presensi gagal dimuat.';
+      });
+    }
+  }
+
+  AttendanceHistoryItem? _itemFor(String type) {
+    for (final item in _items) {
+      if (item.type == type) return item;
+    }
+    return null;
+  }
+
+  String _timeOf(AttendanceHistoryItem? item) {
+    final value = item?.recordedAt?.toLocal();
+    if (value == null) return '-';
+    return '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
+  }
+
+  String _statusLabel(AttendanceHistoryItem? item) {
+    if (item == null) return 'Belum';
+    final status = item.status.toLowerCase();
+    if (status.contains('late') || status.contains('terlambat')) return 'Terlambat';
+    if (status.contains('on_time') || status.contains('tepat')) return 'Tepat Waktu';
+    return item.status.isEmpty ? 'Tercatat' : item.status;
+  }
+
+  Color _statusColor(AttendanceHistoryItem? item) {
+    if (item == null) return AppColors.disabledGray;
+    return _statusLabel(item) == 'Terlambat' ? AppColors.errorRed : AppColors.successGreen;
+  }
+
   Future<void> _openDatePicker() async {
     final pickedDate = await Navigator.push<DateTime>(
       context,
@@ -64,6 +130,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
       setState(() {
         _selectedDate = pickedDate;
       });
+      await _loadHistory();
     }
   }
 
@@ -200,38 +267,50 @@ class _RiwayatPageState extends State<RiwayatPage> {
                   ),
                   const SizedBox(height: 8),
 
-                  // Detail Presensi pada Tanggal Terpilih
-                  const AttendanceStatusRow(
-                    title: 'Datang',
-                    time: '08:15',
-                    statusLabel: 'Terlambat',
-                    statusColor: AppColors.errorRed,
-                  ),
-                  const AttendanceStatusRow(
-                    title: 'Istirahat',
-                    time: '12:15',
-                    statusLabel: 'Tepat Waktu',
-                    statusColor: AppColors.successGreen,
-                  ),
-                  const AttendanceStatusRow(
-                    title: 'Kembali Istirahat',
-                    time: '-',
-                    statusLabel: 'Belum',
-                    statusColor: AppColors.disabledGray,
-                    isPending: true,
-                  ),
-                  const AttendanceStatusRow(
-                    title: 'Pulang',
-                    time: '-',
-                    statusLabel: 'Belum',
-                    statusColor: AppColors.disabledGray,
-                    isPending: true,
-                  ),
+                  if (_isLoading)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 32),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (_errorMessage != null)
+                    _buildMessage(_errorMessage!, true)
+                  else ...[
+                    _buildRow('Datang', 'datang'),
+                    _buildRow('Istirahat', 'keluar_istirahat'),
+                    _buildRow('Kembali Istirahat', 'kembali_istirahat'),
+                    _buildRow('Pulang', 'pulang'),
+                  ],
                 ],
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildRow(String title, String type) {
+    final item = _itemFor(type);
+    return AttendanceStatusRow(
+      title: title,
+      time: _timeOf(item),
+      statusLabel: _statusLabel(item),
+      statusColor: _statusColor(item),
+      isPending: item == null,
+    );
+  }
+
+  Widget _buildMessage(String message, bool retryable) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 28),
+      child: Center(
+        child: Column(
+          children: [
+            Text(message, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
+            if (retryable)
+              TextButton(onPressed: _loadHistory, child: const Text('Coba Lagi')),
+          ],
+        ),
       ),
     );
   }
