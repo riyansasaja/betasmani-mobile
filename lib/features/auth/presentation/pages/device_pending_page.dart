@@ -33,7 +33,15 @@ class _DevicePendingPageState extends State<DevicePendingPage> {
       final device = await widget.api.deviceStatus();
       if (!mounted) return;
 
-      if (device.status == 'active' && device.mobileAccessGranted) {
+      // Approval is terminal. The API documentation uses `active`, while
+      // some deployments return `success`; mobile_access_granted is the
+      // authoritative flag in both responses. Stop polling before entering
+      // the mobile flow so the next request cannot use the upgraded token
+      // against the pending-device endpoint and return an ability error.
+      final approved = device.mobileAccessGranted ||
+          device.status == 'active' ||
+          device.status == 'success';
+      if (approved) {
         _isLeaving = true;
         _timer?.cancel();
         Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const MainWrapperPage()), (_) => false);

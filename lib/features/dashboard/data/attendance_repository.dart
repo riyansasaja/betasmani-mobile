@@ -44,9 +44,23 @@ class AttendanceRepository {
     return AttendanceSubmission.fromJson(json);
   }
 
-  Future<({AttendanceScheduleResponse schedules, WorkCalendarDay? today, Map<String, String> recordedTimes})> load() async {
+  Future<({AttendanceScheduleResponse schedules, WorkCalendarDay? today, Map<String, String> recordedTimes})> load({bool retried = false}) async {
     final now = DateTime.now();
-    final scheduleResponse = await api.attendanceSchedules();
+    late final Map<String, dynamic> scheduleResponse;
+    try {
+      scheduleResponse = await api.attendanceSchedules();
+    } on AuthException catch (error) {
+      // A device can become approved between login and the first dashboard
+      // request. Refresh the device authorization once, then retry with the
+      // upgraded mobile token instead of leaving the dashboard empty.
+      if (!retried && error.statusCode == 403) {
+        final device = await api.deviceStatus();
+        if (device.mobileAccessGranted || device.status == 'active' || device.status == 'success') {
+          return load(retried: true);
+        }
+      }
+      rethrow;
+    }
     final calendarResponse = await api.workCalendar(from: now.subtract(const Duration(days: 1)), to: now.add(const Duration(days: 1)));
     final scheduleData = (scheduleResponse['data'] as Map).cast<String, dynamic>();
     final calendarData = (calendarResponse['data'] as Map).cast<String, dynamic>();

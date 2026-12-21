@@ -83,7 +83,16 @@ class _LoginPageState extends State<LoginPage> {
         Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => NewPasswordPage(api: _api)));
               } else if (session.device?.status == 'rejected' || session.device?.status == 'revoked') {
         throw const AuthException('Perangkat tidak diizinkan menggunakan aplikasi.');
-              } else if (session.device?.mobileAccessGranted == true) {
+              } else if (session.device != null &&
+                  (session.device!.mobileAccessGranted ||
+                      session.device!.status == 'active' ||
+                      session.device!.status == 'success')) {
+                // A token already marked as mobile must not call
+                // device-status: that endpoint is only for the limited
+                // pending-device token and the backend rejects mobile tokens.
+                if (!session.device!.mobileAccessGranted) {
+                  await _api.deviceStatus();
+                }
                 Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => MainWrapperPage(user: session.user)));
               } else {
                 Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => DevicePendingPage(api: _api, code: session.device?.code)));
