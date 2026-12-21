@@ -4,12 +4,14 @@ import '../../../auth/presentation/pages/login_page.dart';
 import '../../../auth/presentation/pages/new_password_page.dart';
 import '../widgets/logout_confirm_dialog.dart';
 import '../../../auth/data/auth_api.dart';
+import '../../../auth/data/auth_models.dart';
 
 class AkunPage extends StatelessWidget {
   final VoidCallback? onBackToHome;
   final AuthApi? api;
+  final AuthUser? user;
 
-  const AkunPage({super.key, this.onBackToHome, this.api});
+  const AkunPage({super.key, this.onBackToHome, this.api, this.user});
 
   void _handleLogout(BuildContext context) {
     LogoutConfirmDialog.show(
@@ -125,8 +127,8 @@ class AkunPage extends StatelessWidget {
                   const SizedBox(height: 12),
 
                   // Nama Pegawai
-                  const Text(
-                    'Nama Pegawai',
+                  Text(
+                    user?.name.isNotEmpty == true ? user!.name : 'Nama Pegawai',
                     style: TextStyle(
                       color: AppColors.textPrimary,
                       fontSize: 18,
@@ -136,8 +138,8 @@ class AkunPage extends StatelessWidget {
                   const SizedBox(height: 3),
 
                   // NIP
-                  const Text(
-                    'NIP. 123456789012345678',
+                  Text(
+                    'NIP. ${user?.nip.isNotEmpty == true ? user!.nip : '-'}',
                     style: TextStyle(
                       color: AppColors.textSecondary,
                       fontSize: 12,

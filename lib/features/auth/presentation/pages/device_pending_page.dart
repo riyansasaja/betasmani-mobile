@@ -23,7 +23,11 @@ class _DevicePendingPageState extends State<DevicePendingPage> {
       if (!mounted) return;
       setState(() => _status = device.status);
       if (device.status == 'active' && device.mobileAccessGranted) {
-        Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const MainWrapperPage()), (_) => false);
+        final name = await widget.api.storage.readUserName();
+        final nip = await widget.api.storage.readUserNip();
+        final user = AuthUser(id: 0, name: name ?? '', nip: nip ?? '');
+        if (!mounted) return;
+        Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => MainWrapperPage(user: user)), (_) => false);
       } else if (device.status == 'rejected' || device.status == 'revoked') {
         await widget.api.storage.clearToken();
       }
