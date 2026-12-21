@@ -1,44 +1,16 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../data/attendance_models.dart';
 
-class AttendanceWindowCard extends StatefulWidget {
+class AttendanceWindowCard extends StatelessWidget {
   final AttendanceSchedule schedule;
   const AttendanceWindowCard({super.key, required this.schedule});
-
-  @override
-  State<AttendanceWindowCard> createState() => _AttendanceWindowCardState();
-}
-
-class _AttendanceWindowCardState extends State<AttendanceWindowCard> {
-  Timer? _timer;
-  late DateTime _now;
-
-  @override
-  void initState() {
-    super.initState();
-    _now = DateTime.now();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) {
-        setState(() {
-          _now = DateTime.now();
-        });
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
 
   /// Menentukan judul jendela & sisa waktu berdasarkan aturan:
   /// 12:00 - 12:29 -> Jendela Presensi Istirahat (batas 12:30)
   /// 12:30 - 13:00 -> Jendela Presensi Kembali Istirahat (batas 13:00)
   ({String title, Duration remaining, bool isActive}) _getWindowStatus() {
-    final item = widget.schedule;
+    final item = schedule;
     return (title: item.label, remaining: Duration(seconds: item.secondsUntilChange ?? 0), isActive: item.available);
   }
 

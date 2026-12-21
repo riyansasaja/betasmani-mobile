@@ -8,6 +8,7 @@ import '../../data/attendance_models.dart';
 import '../../data/attendance_repository.dart';
 import '../widgets/attendance_status_row.dart';
 import '../widgets/attendance_window_card.dart';
+import '../../../../core/notifications/attendance_notification_service.dart';
 
 class DashboardPage extends StatefulWidget {
   final AuthUser? user;
@@ -62,6 +63,7 @@ class DashboardPageState extends State<DashboardPage> with WidgetsBindingObserve
       final result = await _repository.load();
       if (!mounted) return;
       setState(() { _scheduleResponse = result.schedules; _today = result.today; _now = result.schedules.serverTime; _recordedTimes..clear()..addAll(result.recordedTimes); _loading = false; });
+      await AttendanceNotificationService.instance.syncSchedules(result.schedules.schedules);
       widget.onAttendanceAvailabilityChanged?.call(nextAvailableAttendance != null);
     } catch (error) {
       if (!mounted) return;

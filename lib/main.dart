@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'features/auth/presentation/pages/splash_page.dart';
+import 'core/notifications/attendance_notification_service.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const EsamaniApp());
+  unawaited(AttendanceNotificationService.instance.initialize());
 }
 
 class EsamaniApp extends StatelessWidget {

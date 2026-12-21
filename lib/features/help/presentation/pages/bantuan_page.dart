@@ -1,11 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/notifications/attendance_notification_service.dart';
 
-class BantuanPage extends StatelessWidget {
+class BantuanPage extends StatefulWidget {
   final VoidCallback? onBackToHome;
 
   const BantuanPage({super.key, this.onBackToHome});
+
+  @override
+  State<BantuanPage> createState() => _BantuanPageState();
+}
+
+class _BantuanPageState extends State<BantuanPage> {
+  bool _notificationsEnabled = AttendanceNotificationService.instance.isEnabled;
 
   void _copyToClipboard(BuildContext context, String label, String value) {
     Clipboard.setData(ClipboardData(text: value));
@@ -47,7 +55,7 @@ class BantuanPage extends StatelessWidget {
                         color: AppColors.background,
                         size: 20,
                       ),
-                      onPressed: onBackToHome ?? () {},
+                      onPressed: widget.onBackToHome ?? () {},
                     ),
                     const Expanded(
                       child: Text(
@@ -106,6 +114,25 @@ class BantuanPage extends StatelessWidget {
                       'Alamat Email',
                       'pta.manado@gmail.com',
                     ),
+                  ),
+
+                  const SizedBox(height: 16),
+                  const Divider(height: 1, thickness: 1, color: AppColors.borderGray),
+                  SwitchListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                    secondary: const Icon(Icons.notifications_none_rounded, color: AppColors.textPrimary),
+                    title: const Text('Notifikasi periode absen', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                    subtitle: const Text('Ingatkan saat periode presensi dibuka', style: TextStyle(fontSize: 12)),
+                    value: _notificationsEnabled,
+                    activeColor: AppColors.primaryBlue,
+                    onChanged: (value) async {
+                      final enabled = await AttendanceNotificationService.instance.setEnabled(value);
+                      if (!mounted) return;
+                      setState(() => _notificationsEnabled = enabled ? value : false);
+                      if (value && !enabled) {
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Izin notifikasi belum diberikan.')));
+                      }
+                    },
                   ),
                 ],
               ),
