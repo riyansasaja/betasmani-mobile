@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 import 'features/auth/presentation/pages/splash_page.dart';
+import 'features/notifications/data/local_notification_service.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  unawaited(LocalNotificationService.instance.initialize());
   runApp(const EsamaniApp());
 }
 

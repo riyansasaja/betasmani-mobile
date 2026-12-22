@@ -5,19 +5,62 @@ import '../../../auth/presentation/pages/new_password_page.dart';
 import '../widgets/logout_confirm_dialog.dart';
 import '../../../auth/data/auth_api.dart';
 import '../../../auth/data/auth_models.dart';
+import '../../../notifications/data/local_notification_service.dart';
+import '../../../dashboard/data/attendance_repository.dart';
 
-class AkunPage extends StatelessWidget {
+class AkunPage extends StatefulWidget {
   final VoidCallback? onBackToHome;
   final AuthApi? api;
   final AuthUser? user;
 
   const AkunPage({super.key, this.onBackToHome, this.api, this.user});
 
+  @override
+  State<AkunPage> createState() => _AkunPageState();
+}
+
+class _AkunPageState extends State<AkunPage> {
+  bool _notificationsEnabled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotificationPreference();
+  }
+
+  Future<void> _loadNotificationPreference() async {
+    final enabled = await LocalNotificationService.instance.isEnabled();
+    if (mounted) setState(() => _notificationsEnabled = enabled);
+  }
+
+  Future<void> _toggleNotifications(bool value) async {
+    if (value) {
+      final granted = await LocalNotificationService.instance.requestPermission();
+      if (!granted) {
+        if (mounted) setState(() => _notificationsEnabled = false);
+        return;
+      }
+    }
+    await LocalNotificationService.instance.setEnabled(value);
+    if (value) {
+      try {
+        final result = await AttendanceRepository().load();
+        await LocalNotificationService.instance.scheduleOpeningNotifications(
+          response: result.schedules,
+          isWorkingDay: result.today?.isWorkingDay ?? true,
+        );
+      } catch (_) {
+        // The preference remains enabled; the next dashboard refresh retries scheduling.
+      }
+    }
+    if (mounted) setState(() => _notificationsEnabled = value);
+  }
+
   void _handleLogout(BuildContext context) {
     LogoutConfirmDialog.show(
       context,
       onConfirm: () async {
-        await (api ?? AuthApi()).logout();
+        await (widget.api ?? AuthApi()).logout();
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (_) => const LoginPage()),
@@ -56,7 +99,7 @@ class AkunPage extends StatelessWidget {
                         color: AppColors.background,
                         size: 20,
                       ),
-                      onPressed: onBackToHome ?? () {},
+                      onPressed: widget.onBackToHome ?? () {},
                     ),
                     const Expanded(
                       child: Text(
@@ -128,7 +171,7 @@ class AkunPage extends StatelessWidget {
 
                   // Nama Pegawai
                   Text(
-                    user?.name.isNotEmpty == true ? user!.name : 'Nama Pegawai',
+                    widget.user?.name.isNotEmpty == true ? widget.user!.name : 'Nama Pegawai',
                     style: TextStyle(
                       color: AppColors.textPrimary,
                       fontSize: 18,
@@ -139,7 +182,7 @@ class AkunPage extends StatelessWidget {
 
                   // NIP
                   Text(
-                    'NIP. ${user?.nip.isNotEmpty == true ? user!.nip : '-'}',
+                    'NIP. ${widget.user?.nip.isNotEmpty == true ? widget.user!.nip : '-'}',
                     style: TextStyle(
                       color: AppColors.textSecondary,
                       fontSize: 12,
@@ -154,6 +197,15 @@ class AkunPage extends StatelessWidget {
                     color: AppColors.borderGray,
                   ),
 
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                    leading: const Icon(Icons.notifications_outlined, color: AppColors.textPrimary),
+                    title: const Text('Notifikasi jam absensi'),
+                    subtitle: const Text('Beritahu saat jam absensi dibuka'),
+                    trailing: Switch(value: _notificationsEnabled, onChanged: _toggleNotifications),
+                  ),
+                  const Divider(height: 1, thickness: 1, color: AppColors.borderGray),
+
                   // Menu 1: Ubah Password
                   _buildMenuItem(
                     icon: Icons.lock_outline_rounded,
@@ -162,7 +214,7 @@ class AkunPage extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => const NewPasswordPage(),
+                          builder: (_) => NewPasswordPage(api: widget.api),
                         ),
                       );
                     },
