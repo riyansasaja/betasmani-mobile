@@ -28,6 +28,7 @@ class DashboardPageState extends State<DashboardPage> with WidgetsBindingObserve
   WorkCalendarDay? _today;
   Object? _error;
   bool _loading = true;
+  bool _loadInProgress = false;
   final Map<String, String> _recordedTimes = {};
 
   void markCurrentAttendance(String time) {
@@ -57,7 +58,8 @@ class DashboardPageState extends State<DashboardPage> with WidgetsBindingObserve
   }
 
   Future<void> _load() async {
-    if (!mounted) return;
+    if (!mounted || _loadInProgress) return;
+    _loadInProgress = true;
     setState(() { _loading = true; _error = null; });
     try {
       final result = await _repository.load();
@@ -67,8 +69,15 @@ class DashboardPageState extends State<DashboardPage> with WidgetsBindingObserve
       widget.onAttendanceAvailabilityChanged?.call(nextAvailableAttendance != null);
     } catch (error) {
       if (!mounted) return;
-      setState(() { _error = error; _loading = false; });
+      // Pertahankan data yang sudah tampil jika refresh berikutnya gagal.
+      // Hanya tampilkan error penuh saat belum pernah berhasil memuat data.
+      setState(() {
+        if (_scheduleResponse == null) _error = error;
+        _loading = false;
+      });
       widget.onAttendanceAvailabilityChanged?.call(false);
+    } finally {
+      _loadInProgress = false;
     }
   }
 
